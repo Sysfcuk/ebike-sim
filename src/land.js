@@ -19,6 +19,8 @@ float hf(vec2 p){p=clamp((p-uFarO)/uFar.z-.5,vec2(0.),uFar.xy-1.001);ivec2 i=ive
   return mix(mix(F(0,0),F(1,0),f.x),mix(F(0,1),F(1,1),f.x),f.y);}
 float hgt(vec2 p){float w=nearW(p);return w>=1.?hn(p):w<=0.?hf(p):mix(hf(p),hn(p),w);}
 vec2 wrap(vec2 p){return (p+1.)/2048.;}
+// sun through leaves: soft edges of shade break up into flecks, and some reach the floor of a wood
+float dapple(vec2 p,float s,float o){float n=texture2D(uNoise,p*.17+sin(uTime*.7+p.x*.2)*.0012).r*.6+texture2D(uNoise,p*.47+.3).g*.4;s=clamp(s+(n-.5)*7.*s*(1.-s),0.,1.);return max(s,smoothstep(.60,.70,n)*smoothstep(.15,.42,1.-o)*.75);}
 vec4 edge(vec2 p){vec4 e=texture2D(uE,(p+.5)/2048.);e.rg=(e.rg*255.-128.)/127.*7.;return e;}
 `;
 const GROUND = `
@@ -35,15 +37,20 @@ void main(){
   float road=1.-smoothstep(-aa,aa,r+wob),path=(1.-smoothstep(-ab-.15,ab+.15,q+wob*1.4))*(1.-road);
   alb=mix(alb,vec3(.23,.19,.115)*(.7+.6*n3.g),(1.-smoothstep(.1,.75,r+wob))*(1.-road)*.75);
   alb=mix(alb,vec3(.40,.325,.215)*(.72+.5*n3.g),path*.88);
-  vec3 tar=vec3(.150,.152,.158)*(.84+.3*n2.b+(n3.g-.5)*.35*fine+(texture2D(uNoise,p*3.1).a-.5)*.4*exp(-d*.09));
+  vec4 t1=texture2D(uTar,p*1.45),t2=texture2D(uTar,p.yx*.61+.37),s1=texture2D(uSoil,p*.45),s2=texture2D(uSoil,p.yx*.13+.2);
+  float mend=smoothstep(.62,.635,texture2D(uNoise,p*.019+.4).a+n3.r*.03);   // mended places: newer, darker, smoother
+  vec3 tar=vec3(.150,.151,.155)*(.80+.34*n2.b)*(.50+.62*mix(t1.a,t2.a,.4)+.35*t1.b)*mix(1.,.68,mend);
   tar=mix(tar,tar*1.28+.008,exp(-pow((r+.95)*2.2,2.))*.6);        // worn pale where wheels run
   tar=mix(tar,vec3(.19,.16,.105),smoothstep(-.55,.05,r+wob)*.55);  // mud and grass creeping in
-  alb=mix(alb,tar,road);
-  vec3 n=vec3(nn.x,sqrt(max(.05,1.-dot(nn,nn))),nn.y);n=normalize(n+vec3(n3.r-.5,0.,n3.g-.5)*.28*fine*(1.-road*.75));
+  float wet=texture2D(uNoise,p*.027+.53).g+.10*n2.a+.13*exp(-pow((r+.55)*1.9,2.)),flat_=smoothstep(.13,.03,length(nn)),damp=smoothstep(.70,.84,wet)*road,pool=smoothstep(.84,.90,wet+(.5-t1.b)*.05)*flat_*road;
+  alb=mix(vec3(dot(alb,vec3(.3,.6,.1))),alb,.80)*vec3(.97,.93,.92);alb*=mix(.72+.50*s1.b,1.,road);alb=mix(alb,tar*mix(1.,.52,damp),road);alb=mix(alb,vec3(.035,.032,.026),pool*.8);
+  vec3 n=vec3(nn.x,sqrt(max(.05,1.-dot(nn,nn))),nn.y);vec2 bt=((t1.rg*2.-1.)*.62+(t2.rg*2.-1.)*.4)*mix(1.,.6,mend)*(1.-pool*.985),bs=(s1.rg*2.-1.)*1.05+(s2.rg*2.-1.)*.6+(vec2(n3.r,n3.g)-.5)*.3*fine;
+  vec3 n0=n;vec2 bb=mix(bs,bt,road);n=normalize(n+vec3(bb.x,0.,bb.y));sun=sunlit(vW,sun);if(w>0.)sun=mix(sun,dapple(p,sun,open),w);vec3 v=normalize(cameraPosition-vW);
   vec4 s=uShadowM*vec4(vW,1.);vec2 su=s.xy*.5+.5;float sh=0.;if(all(lessThan(abs(s.xy),vec2(.97)))){for(int i=0;i<5;i++){float a=float(i)*2.399;sh+=texture2D(uShadow,su+vec2(cos(a),sin(a))*.006*float(i>0?1:0)).r*.2;}}
   sun*=1.-sh*.92;open*=1.-sh*.25;
-  vec3 c=alb*light(n,sun,open);
-  gl_FragColor=show(haze(c,vW));}`;
+  vec3 c=alb*light(n,sun,open);float rough=mix(mix(.80,.66,mend),.36,damp);rough=mix(rough,.045,pool);
+  c+=mix(shine(n,v,.72,.03,sun*.5,open*.12),shine(normalize(mix(n0,n,.7)),v,rough,.04,sun,open*mix(.55,1.,damp)),road);
+  gl_FragColor=show(haze(c,vW));if(uHdr>.5)gl_FragColor.a=1.-pool*exp(-d*.025);}`;
 
 export class Land {
   tiles = new Map(); busy = new Set(); queue = []; on = []; off = []; missing = 0;
@@ -90,7 +97,7 @@ export class Land {
     const F = this.far, y = new Float32Array(16384), c = new Uint8Array(65536), n = new Uint8Array(65536), e = new Uint8Array(262144); for (let b = 0; b < 128; b++) for (let a = 0; a < 128; a++) { const q = b * 128 + a, x = i * TILE + a * 2, z = j * TILE + b * 2, f = clamp(Math.floor((z - F.oz) / F.m), 0, F.h - 1) * F.w + clamp(Math.floor((x - F.ox) / F.m), 0, F.w - 1); y[q] = this.coarse(x, z); for (let k = 0; k < 4; k++) { c[q * 4 + k] = k < 3 ? F.c[f * 4 + k] : 110; n[q * 4 + k] = F.n[f * 4 + k]; } } e.fill(255); return { y, c, n, e, houses: new Float32Array(0), walls: new Float32Array(0), trees: new Uint16Array(0), bushes: new Uint16Array(0) };
   }
   place(t) {
-    const put = (d, s, f, ty, dst, sx, sz) => { const T = new THREE.DataTexture(d, s, s, f, ty); this.R.copyTextureToTexture(T, dst, null, new THREE.Vector2(sx * s, sz * s)); T.dispose(); }, a = t.i & 7, b = t.j & 7;
+    const put = (d, s, f, ty, dst, sx, sz) => { const T = new THREE.DataTexture(d, s, s, f, ty); this.R.state.activeTexture(this.R.getContext().TEXTURE0); /* three.js skips this when dst is already bound there, and the tile would land in another texture */ this.R.copyTextureToTexture(T, dst, null, new THREE.Vector2(sx * s, sz * s)); T.dispose(); }, a = t.i & 7, b = t.j & 7;
     put(t.y, 128, THREE.RedFormat, THREE.FloatType, U.uH.value, a, b); put(t.c, 128, THREE.RGBAFormat, THREE.UnsignedByteType, U.uC.value, a, b); put(t.n, 128, THREE.RGBAFormat, THREE.UnsignedByteType, U.uN.value, a, b); put(t.e, 256, THREE.RGBAFormat, THREE.UnsignedByteType, U.uE.value, a, b);
     this.tiles.set(t.k, t); for (const f of this.on) f(t);
   }

@@ -2,6 +2,9 @@
 import { clamp } from './gl.js';
 export class Sound {
   muted = false; moos = [];
+  /** the page is hidden or interrupted, and back again */
+  pause() { this.C?.suspend?.(); }
+  wake() { if (this.C && this.C.state !== 'running') this.C.resume(); }
   start() {
     if (this.C) { this.C.resume(); return; } const C = this.C = new (window.AudioContext || window.webkitAudioContext)(); this.out = C.createGain(); this.out.gain.value = this.muted ? 0 : .8; const lim = C.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; this.out.connect(lim).connect(C.destination);
     const n = C.createBuffer(1, C.sampleRate * 4, C.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n;
@@ -17,6 +20,9 @@ export class Sound {
   moo(pan, dist, rate = 1, delay = 0) { if (!this.C || !this.moos.length) return; const C = this.C, s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(), b = C.createBiquadFilter(); const m = this.moos[Math.random() * this.moos.length | 0]; s.buffer = m.b; s.playbackRate.value = rate; b.type = 'lowpass'; b.frequency.value = 9000 / (1 + dist / 40); g.gain.value = m.gain / (1 + dist / 22); p.pan.value = clamp(pan, -1, 1); s.connect(b).connect(g).connect(p).connect(this.out); s.start(C.currentTime + delay, m.from, 5); }
   update(dt, s) {
     if (!this.C) return; const t = this.C.currentTime, v = s.v, set = (p, x, k = .12) => p.setTargetAtTime(x, t, k); set(this.wind.g.gain, Math.min(.30, (v / 17) ** 2 * .34)); set(this.wind.b.frequency, 260 + v * 55); set(this.tyre.g.gain, clamp(v / 14) * (s.rough ? .10 : .03)); set(this.tyre.b.frequency, s.rough ? 520 : 1100);
+    // passing cars: mostly tyres on tar, and a little engine
+    this.lanes ||= [0, 1, 2].map(() => { const C = this.C, src = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(), o = C.createOscillator(), e = C.createGain(), p = C.createStereoPanner(); src.buffer = this.noise; src.loop = true; b.type = 'bandpass'; b.Q.value = .45; g.gain.value = e.gain.value = 0; o.type = 'sawtooth'; const lo = C.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = 190; src.connect(b).connect(g).connect(p); o.connect(lo).connect(e).connect(p); p.connect(this.out); src.start(0, Math.random() * 3); o.start(); return { b, g, o, e, p, id: 0 }; });
+    const list = s.cars || []; for (const L of this.lanes) if (!list.some(c => c.id === L.id)) L.id = 0; for (const c of list) if (!this.lanes.some(L => L.id === c.id)) { const L = this.lanes.find(l => !l.id); if (L) L.id = c.id; } for (const L of this.lanes) { const c = list.find(q => q.id === L.id); if (!c) { set(L.g.gain, 0, .2); set(L.e.gain, 0, .2); continue; } const n = 1 / (1 + (c.d / 6) ** 1.7); set(L.g.gain, n * clamp(c.v / 13) * .42, .1); set(L.b.frequency, 420 + c.v * 48 + 500 * n, .1); set(L.e.gain, n * (.05 + .07 * clamp(c.a / 1.5)), .1); set(L.o.frequency, (c.van ? 34 : 42) + (c.v % 6.5) * 7 + clamp(c.a) * 12, .12); set(L.p.pan, c.pan, .06); }
     const m = clamp(s.motor / 500); for (const q of this.motor) { set(q.o.frequency, (150 + s.cadence * 5.2) * q.k, .08); set(q.g.gain, Math.sqrt(m) * (q.k > 1.5 ? .022 : .040)); }
     if (s.cadence < 5 && v > .6) { this.click += dt * v * 11; if (this.click > 1) { this.click %= 1; this.ping(3200, t, .012, .02 + .015 * Math.random(), 'square'); } }
     this.bird -= dt; if (this.bird < 0) { this.bird = 1.5 + Math.random() * 6; const f = 2600 + Math.random() * 2200, n = 2 + Math.random() * 5 | 0; for (let i = 0; i < n; i++) { const o = this.ping(f, t + i * .13, .1, .022); o.frequency.setValueAtTime(f * (1 + Math.random() * .3), t + i * .13); o.frequency.exponentialRampToValueAtTime(f * (.8 + Math.random() * .5), t + i * .13 + .09); } }
