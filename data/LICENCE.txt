@@ -1,0 +1,6 @@
+The files in this folder were made from:
+- LIDAR Composite DTM/DSM (c) Environment Agency, Open Government Licence v3.0
+  https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+- (c) OpenStreetMap contributors, Open Database Licence (ODbL) 1.0
+  https://www.openstreetmap.org/copyright
+The parts taken from OpenStreetMap are available under the ODbL.
