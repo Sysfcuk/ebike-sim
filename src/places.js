@@ -155,7 +155,7 @@ export function waters(buf) {
       float f=.03+.97*pow(1.-max(dot(n,v),0.),5.),t=.10+.22*texture2D(uNoise,vec2(atan(r.x,r.z)*.6+p.x*.003,p.y*.003)).r;
       vec3 bank=vec3(.060,.085,.030)*(.5+texture2D(uNoise,vec2(atan(r.x,r.z)*4.,r.y*3.)).g),up=mix(bank,skyc(r),smoothstep(t-.05,t+.05,r.y)),deep=vec3(.032,.040,.020)*(.35+.9*sun)*(.7+.6*texture2D(uNoise,p*.05).r);
       float leaf=smoothstep(.70,.76,texture2D(uNoise,p*.6+.17).a+texture2D(uNoise,p*.045).b*.28-.10)*smoothstep(.72,.5,q.a+.0);
-      vec3 c=deep*(1.-f)+up*f*open*.94;float h=max(dot(normalize(v+uSun),n),0.);c+=vec3(1.6,1.35,1.)*pow(h,420.)*5.*sun;c=mix(c,vec3(.10,.13,.03)*(.4+sun),leaf*.6*fd);
+      vec3 c=deep*(1.-f)+up*f*open*.94;float h=max(dot(normalize(v+uSun),n),0.);c+=uSunC*pow(h,420.)*5.*sun;c=mix(c,vec3(.10,.13,.03)*(.4+sun),leaf*.6*fd);
       gl_FragColor=show(haze(c,vW));if(uHdr>.5)gl_FragColor.a=1.-(1.-leaf)*exp(-d*.012);}` })); m.frustumCulled = false; m.renderOrder = 14; return m;
 }
 /** is this place in a canal or pond, and how high does the water stand there? */

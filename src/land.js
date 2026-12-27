@@ -42,14 +42,14 @@ void main(){
   vec3 tar=vec3(.150,.151,.155)*(.80+.34*n2.b)*(.50+.62*mix(t1.a,t2.a,.4)+.35*t1.b)*mix(1.,.68,mend);
   tar=mix(tar,tar*1.28+.008,exp(-pow((r+.95)*2.2,2.))*.6);        // worn pale where wheels run
   tar=mix(tar,vec3(.19,.16,.105),smoothstep(-.55,.05,r+wob)*.55);  // mud and grass creeping in
-  float wet=texture2D(uNoise,p*.027+.53).g+.10*n2.a+.13*exp(-pow((r+.55)*1.9,2.)),flat_=smoothstep(.13,.03,length(nn)),damp=smoothstep(.70,.84,wet)*road,pool=smoothstep(.84,.90,wet+(.5-t1.b)*.05)*flat_*road;
-  alb=mix(vec3(dot(alb,vec3(.3,.6,.1))),alb,.80)*vec3(.97,.93,.92);alb*=mix(.72+.50*s1.b,1.,road);alb=mix(alb,tar*mix(1.,.52,damp),road);alb=mix(alb,vec3(.035,.032,.026),pool*.8);
+  float wet=texture2D(uNoise,p*.027+.53).g+.10*n2.a+.13*exp(-pow((r+.55)*1.9,2.)),flat_=smoothstep(.13,.03,length(nn)),damp=max(smoothstep(.70,.84,wet),uWet*.85)*road,pool=smoothstep(.84,.90,wet+uWet*.13+(.5-t1.b)*.05)*flat_*road;
+  alb=mix(vec3(dot(alb,vec3(.3,.6,.1))),alb,.80)*vec3(.97,.93,.92)*(1.-uWet*.22*(1.-road));alb*=mix(.72+.50*s1.b,1.,road);alb=mix(alb,tar*mix(1.,.52,damp),road);alb=mix(alb,vec3(.035,.032,.026),pool*.8);
   vec3 n=vec3(nn.x,sqrt(max(.05,1.-dot(nn,nn))),nn.y);vec2 bt=((t1.rg*2.-1.)*.62+(t2.rg*2.-1.)*.4)*mix(1.,.6,mend)*(1.-pool*.985),bs=(s1.rg*2.-1.)*1.05+(s2.rg*2.-1.)*.6+(vec2(n3.r,n3.g)-.5)*.3*fine;
   vec3 n0=n;vec2 bb=mix(bs,bt,road);n=normalize(n+vec3(bb.x,0.,bb.y));sun=sunlit(vW,sun);if(w>0.)sun=mix(sun,dapple(p,sun,open),w);vec3 v=normalize(cameraPosition-vW);
   vec4 s=uShadowM*vec4(vW,1.);vec2 su=s.xy*.5+.5;float sh=0.;if(all(lessThan(abs(s.xy),vec2(.97)))){for(int i=0;i<5;i++){float a=float(i)*2.399;sh+=texture2D(uShadow,su+vec2(cos(a),sin(a))*.006*float(i>0?1:0)).r*.2;}}
   sun*=1.-sh*.92;open*=1.-sh*.25;
   vec3 c=alb*light(n,sun,open);float rough=mix(mix(.80,.66,mend),.36,damp);rough=mix(rough,.045,pool);
-  c+=mix(shine(n,v,.72,.03,sun*.5,open*.12),shine(normalize(mix(n0,n,.7)),v,rough,.04,sun,open*mix(.55,1.,damp)),road);
+  c+=mix(shine(n,v,.72,.03,sun*.5,open*.12),shine(normalize(mix(n0,n,.7)),v,rough,.04,sun*mix(.25,1.,smoothstep(.08,.45,uSun.y)),open*mix(.55,1.,damp)),road);
   gl_FragColor=show(haze(c,vW));if(uHdr>.5)gl_FragColor.a=1.-pool*exp(-d*.025);}`;
 
 export class Land {

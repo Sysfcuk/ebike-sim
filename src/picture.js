@@ -24,7 +24,7 @@ const BLUR = DEPTH + `varying vec2 vU;uniform sampler2D uTex;uniform vec2 uPx;vo
 const BRIGHT = `varying vec2 vU;uniform sampler2D uTex;uniform vec2 uPx;void main(){vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.);vec3 q=clamp(texture2D(uTex,vU+o*uPx).rgb,0.,40.);float l=max(q.r,max(q.g,q.b)),k=1./(1.+l);c+=q*smoothstep(1.15,2.6,l)*k;w+=k;}gl_FragColor=vec4(c/w,1.);}`;
 const DOWN = `varying vec2 vU;uniform sampler2D uTex;uniform vec2 uPx;void main(){vec3 c=texture2D(uTex,vU).rgb*4.;c+=texture2D(uTex,vU+uPx).rgb+texture2D(uTex,vU-uPx).rgb+texture2D(uTex,vU+uPx*vec2(1.,-1.)).rgb+texture2D(uTex,vU-uPx*vec2(1.,-1.)).rgb;gl_FragColor=vec4(c/8.,1.);}`;
 const UP = `varying vec2 vU;uniform sampler2D uTex;uniform vec2 uPx;void main(){vec3 c=vec3(0.);c+=texture2D(uTex,vU+uPx*vec2(-1.,0.)).rgb+texture2D(uTex,vU+uPx*vec2(1.,0.)).rgb+texture2D(uTex,vU+uPx*vec2(0.,1.)).rgb+texture2D(uTex,vU+uPx*vec2(0.,-1.)).rgb;c+=2.*(texture2D(uTex,vU+uPx*.5).rgb+texture2D(uTex,vU-uPx*.5).rgb+texture2D(uTex,vU+uPx*vec2(.5,-.5)).rgb+texture2D(uTex,vU-uPx*vec2(.5,-.5)).rgb);gl_FragColor=vec4(c/12.,1.);}`;
-const FINAL = DEPTH + `varying vec2 vU;uniform sampler2D uTex,uGlow,uAo;uniform vec2 uPx;uniform vec3 uUp;uniform float uHdrOn,uAoK,uGlowK,uSsrK,uSharp,uConK;
+const FINAL = DEPTH + `varying vec2 vU;uniform sampler2D uTex,uGlow,uAo;uniform vec2 uPx;uniform vec3 uUp,uGrade;uniform vec4 uLa[8],uLb[8];uniform float uDark,uHdrOn,uAoK,uGlowK,uSsrK,uSharp,uConK;
 vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){vec4 s=texture2D(uTex,vU);vec3 c=s.rgb;
   if(uSharp>0.){vec3 m=(texture2D(uTex,vU+vec2(uPx.x,0.)).rgb+texture2D(uTex,vU-vec2(uPx.x,0.)).rgb+texture2D(uTex,vU+vec2(0.,uPx.y)).rgb+texture2D(uTex,vU-vec2(0.,uPx.y)).rgb)*.25;c+=clamp((c-m)*uSharp,-.14*c,.14*c);}
@@ -32,15 +32,19 @@ void main(){vec4 s=texture2D(uTex,vU);vec3 c=s.rgb;
   if(uAoK>0.){vec2 a=texture2D(uAo,vU).rg;c*=mix(1.,a.r,uAoK)*mix(1.,.55+.45*a.g,uConK);}
   float wet=1.-s.a;
   if(uSsrK>0.&&wet>.05){vec3 p=posAt(vU),v=normalize(p),r=reflect(v,uUp);float t=.25,k=ign(gl_FragCoord.xy);for(int i=0;i<18;i++){vec3 q=p+r*t*(1.+.3*k);vec2 u=q.xy/-q.z*uProj.xy*.5+.5;if(u.x<0.||u.x>1.||u.y>1.||q.z>-.3)break;float g=-q.z-zAt(u);if(g>0.&&g<.3+t*.4){float e=smoothstep(0.,.08,min(u.x,min(1.-u.x,1.-u.y))),f=.05+.95*pow(1.-max(dot(-v,uUp),0.),5.);c=mix(c,texture2D(uTex,u).rgb,wet*e*min(f*1.15,1.)*uSsrK);break;}t*=1.32;}}
+  // lamps: the picture so far is lit by a dim sky, so more light on a thing is that picture, brighter
+  if(uDark>.02){vec3 p=posAt(vU),sum=vec3(0.);float z=-p.z;if(z<160.){for(int i=0;i<8;i++){vec4 A=uLa[i],B=uLb[i];if(A.w<=0.)continue;vec3 v=p-A.xyz;float d=length(v),k=A.w/(1.+d*d*.018)*(1.-smoothstep(38.,60.,d));if(B.w>0.)k*=pow(smoothstep(B.w,1.,dot(v/max(d,.01),B.xyz)),1.35)*smoothstep(.1,1.2,d);else k*=1.-smoothstep(9.,17.,d);sum+=mix(vec3(1.,.93,.80),vec3(1.,.70,.40),step(B.w,0.))*k;}c+=(c+max(c.r,max(c.g,c.b))*.25+.0015)*sum*uDark;}}
   if(uGlowK>0.)c+=texture2D(uGlow,vU).rgb*uGlowK;
-  c=aces(clamp(c,0.,60.)*.88);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.02);c*=mix(vec3(.985,1.,1.025),vec3(1.015,1.,.98),smoothstep(.1,.7,l));vec2 e=vU-.5;c*=1.-dot(e,e)*.22;
+  c*=vec3(1.+.05*uGrade.z,1.,1.-.05*uGrade.z);c=aces(clamp(c,0.,60.)*uGrade.x);float l=dot(c,vec3(.2126,.7152,.0722)),gr=clamp((c.g-max(c.r*.98,c.b))*5.,0.,1.);
+  // leaves and grass: less neon, a little cooler and deeper, as in film
+  c=mix(c,mix(vec3(l),c,.80)*vec3(.95,.95,1.04),gr);c=mix(vec3(l),c,uGrade.y);c=mix(c,c*c*(3.-2.*c),.16);c*=mix(vec3(.985,1.,1.025),vec3(1.015,1.,.98),smoothstep(.1,.7,l));vec2 e=vU-.5;c*=1.-dot(e,e)*.22;
   c=pow(clamp(c,0.,1.),vec3(1./2.2));c+=(ign(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);}`;
 
 export class Picture {
   constructor(R, scene, cam) {
     this.R = R; this.scene = scene; this.cam = cam; const x = R.extensions; this.float = x.has('EXT_color_buffer_float'); this.hdr = this.float || x.has('EXT_color_buffer_half_float'); U.uHdr.value = this.hdr ? 1 : 0; this.k = { ao: 0, contact: 0, glow: 0, ssr: 0 };
     this.tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.tri.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.tri); this.eye = new THREE.Camera();
-    const u = this.u = { uDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uClip: { value: new THREE.Vector2() }, uSunV: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uTaps: { value: 8 }, uContact: { value: 1 }, uGlow: { value: null }, uAo: { value: null }, uHdrOn: U.uHdr, uAoK: { value: 0 }, uConK: { value: 0 }, uGlowK: { value: 0 }, uSsrK: { value: 0 }, uSharp: { value: 0 } };
+    const u = this.u = { uDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uClip: { value: new THREE.Vector2() }, uSunV: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uTaps: { value: 8 }, uContact: { value: 1 }, uGlow: { value: null }, uAo: { value: null }, uHdrOn: U.uHdr, uAoK: { value: 0 }, uConK: { value: 0 }, uGlowK: { value: 0 }, uSsrK: { value: 0 }, uSharp: { value: 0 }, uGrade: { value: new THREE.Vector3(.88, 1, 0) }, uDark: { value: 0 }, uLa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uLb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
     const m = f => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { ...u, uTex: { value: null }, uPx: { value: new THREE.Vector2() } } }); this.m = { ao: m(AO), blur: m(BLUR), bright: m(BRIGHT), down: m(DOWN), up: m(UP), final: m(FINAL) };
     this.m.up.blending = THREE.AdditiveBlending; this.m.up.transparent = true;
     // shadows
@@ -56,6 +60,8 @@ export class Picture {
     this.main = new THREE.WebGLRenderTarget(a, b, { ...lin, ...L, depthBuffer: true, depthTexture: d, samples: this.o.msaa }); const half = q => [Math.max(2, Math.round(a / q)), Math.max(2, Math.round(b / q))], two = { ...lin, format: THREE.RGFormat }; this.ao = new THREE.WebGLRenderTarget(...half(2), two); this.ao2 = new THREE.WebGLRenderTarget(...half(2), two); this.glow = [4, 8, 16, 32, 64].map(q => new THREE.WebGLRenderTarget(...half(q), { ...lin, ...(this.hdr ? this.float ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : light : {}) }));
     this.w = a; this.h = b; this.u.uSharp.value = a < w * .97 ? .55 : .22;
   }
+  /** lamps after dark: [x, y, z, strength, way x, y, z, cosine of the cone (0: shines all round)], nearest first */
+  lamps(list) { const u = this.u, V = this.cam.matrixWorldInverse, v = this.v; for (let i = 0; i < 8; i++) { const l = list[i], a = u.uLa.value[i], b = u.uLb.value[i]; if (!l) { a.w = 0; continue; } v.set(l[0], l[1], l[2]).applyMatrix4(V); a.set(v.x, v.y, v.z, l[3]); v.set(l[4], l[5], l[6]).transformDirection(V); b.set(v.x, v.y, v.z, l[7]); } }
   pass(m, from, to, px = from) { const R = this.R; m.uniforms.uTex.value = from.texture; m.uniforms.uPx.value.set(1 / px.width, 1 / px.height); this.tri.material = m; R.setRenderTarget(to); R.render(this.flat, this.eye); }
   /** shadows of what stands still: only when the rider has gone some metres, always on the same grid, so nothing shimmers */
   shadows(x, y, z, h) {
@@ -67,7 +73,7 @@ export class Picture {
   /** dt: things that are switched on or off fade in and out */
   render(dt) {
     const { R, cam, u, o, k, m } = this, to = (n, x) => k[n] += (x - k[n]) * Math.min(1, dt * 2.5) || 0; to('ao', o.ao ? 1 : 0); to('contact', o.contact ? 1 : 0); to('glow', o.glow ? 1 : 0); to('ssr', o.ssr ? 1 : 0);
-    R.setRenderTarget(this.main); R.clear(); R.render(this.scene, cam); const e = cam.projectionMatrix.elements; u.uDepth.value = this.main.depthTexture; u.uProj.value.set(e[0], e[5], 0, 0); u.uClip.value.set(cam.near, cam.far); u.uSunV.value.copy(U.uSun.value).transformDirection(cam.matrixWorldInverse); u.uUp.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
+    R.setRenderTarget(this.main); R.clear(); R.render(this.scene, cam); const e = cam.projectionMatrix.elements; u.uDepth.value = this.main.depthTexture; u.uDark.value = U.uNight.value; u.uProj.value.set(e[0], e[5], 0, 0); u.uClip.value.set(cam.near, cam.far); u.uSunV.value.copy(U.uSun.value).transformDirection(cam.matrixWorldInverse); u.uUp.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
     const ao = this.hdr && k.ao > .02, glow = this.hdr && k.glow > .02; u.uAoK.value = ao ? k.ao * .85 : 0; u.uConK.value = ao ? k.contact : 0; u.uGlowK.value = glow ? k.glow * .16 : 0; u.uSsrK.value = this.hdr && k.ssr > .02 && this.main.texture.format === THREE.RGBAFormat ? k.ssr : 0;
     if (ao) { u.uTaps.value = o.ao || 6; u.uContact.value = k.contact > .02 ? 1 : 0; u.uAo.value = null; this.pass(m.ao, this.main, this.ao); this.pass(m.blur, this.ao, this.ao2); u.uAo.value = this.ao2.texture; }
     if (glow) { const g = this.glow; u.uGlow.value = null; this.pass(m.bright, this.main, g[0], g[0]); for (let i = 1; i < g.length; i++) this.pass(m.down, g[i - 1], g[i]); for (let i = g.length - 1; i > 0; i--) this.pass(m.up, g[i], g[i - 1]); u.uGlow.value = g[0].texture; }

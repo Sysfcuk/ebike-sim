@@ -3,10 +3,10 @@ import { clamp } from './gl.js';
 export const NAMES = ['Performance', 'Balanced', 'High', 'Ultra'];
 /** mp: million pixels the world is drawn at, out: the canvas. near trees and bushes are built of leaves up to nt and nb metres */
 export const PROFILES = [
-  { mp: 1.0, out: 1.7, msaa: 2, cast: 1024, half: 42, taps: 1, ao: 0, contact: 0, glow: 0, ssr: 0, grass: 4500, nt: 50, nb: 24, T: 560, B: 190 },
-  { mp: 1.6, out: 3.0, msaa: 4, cast: 1536, half: 52, taps: 2, ao: 6, contact: 0, glow: 1, ssr: 0, grass: 8500, nt: 60, nb: 30, T: 640, B: 240 },
-  { mp: 2.6, out: 4.6, msaa: 4, cast: 2048, half: 58, taps: 4, ao: 8, contact: 1, glow: 1, ssr: 1, grass: 13000, nt: 70, nb: 38, T: 760, B: 320 },
-  { mp: 4.6, out: 8.3, msaa: 4, cast: 3072, half: 62, taps: 4, ao: 10, contact: 1, glow: 1, ssr: 1, grass: 20000, nt: 82, nb: 44, T: 820, B: 360 },
+  { mp: 1.0, out: 1.7, msaa: 2, cast: 1024, half: 42, taps: 1, ao: 0, contact: 0, glow: 0, ssr: 0, grass: 4500, nt: 50, nb: 24, T: 560, B: 190, walls: 380, net: 55 },
+  { mp: 1.6, out: 3.0, msaa: 4, cast: 1536, half: 52, taps: 2, ao: 6, contact: 0, glow: 1, ssr: 0, grass: 8500, nt: 60, nb: 30, T: 640, B: 240, walls: 480, net: 75 },
+  { mp: 2.6, out: 4.6, msaa: 4, cast: 2048, half: 58, taps: 4, ao: 8, contact: 1, glow: 1, ssr: 1, grass: 13000, nt: 70, nb: 38, T: 760, B: 320, walls: 600, net: 100 },
+  { mp: 4.6, out: 8.3, msaa: 4, cast: 3072, half: 62, taps: 4, ao: 10, contact: 1, glow: 1, ssr: 1, grass: 20000, nt: 82, nb: 44, T: 820, B: 360, walls: 680, net: 120 },
 ];
 /** what is given up, one step at a time, when a device cannot hold the pace even with fewer pixels */
 const COOLER = [o => o, o => ({ ...o, contact: 0, ao: Math.min(o.ao, 6) }), o => ({ ...o, contact: 0, ao: Math.min(o.ao, 6), grass: o.grass * .55, taps: Math.min(o.taps, 2) }), o => ({ ...o, contact: 0, ao: 0, glow: 0, grass: o.grass * .4, taps: 1 })];

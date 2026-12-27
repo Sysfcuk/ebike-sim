@@ -7,9 +7,10 @@ import { nursery, kindOf } from './trees.js';
 const V = THREE.Vector3;
 
 export class Plants {
-  constructor(land, scene, phone, renderer) {
+  constructor(land, scene, phone, renderer, bounds) {
+    this.bounds = bounds;
     this.land = land; this.scene = scene; this.phone = phone; const nt = phone ? 60 : 90, nb = phone ? 26 : 40; U.uTree.value = phone ? 560 : 760; U.uBush.value = phone ? 190 : 320; const T = U.uTree.value, B = U.uBush.value; this.r = { nt, nb, T, B };
-    const N = this.N = nursery(renderer, { near: [nt - 22, nt, 0, 0], bushNear: [nb - 12, nb, 0, 0], tree: [nt - 22, nt, T - 170, T], bush: [nb - 12, nb, B - 110, B] });
+    const N = this.N = nursery(renderer, { near: [nt - 22, nt, 0, 0], bushNear: [nb - 12, nb, 0, 0], tree: [nt - 22, nt, T - 170, T], bush: [nb - 12, nb, B - 110, B] }, !phone);
     this.close = N.shapes.map((g, k) => this.inst(g, N.near[k], k < 4 ? 700 : 1200)); for (const m of this.close) { m.frustumCulled = false; m.layers.enable(2); scene.add(m); }
     this.sets = new Map(); this.last = [1e9, 1e9]; land.on.push(t => this.add(t)); land.off.push(t => this.drop(t));
   }
@@ -25,14 +26,15 @@ export class Plants {
   update(x, z) {
     for (const { t, ms } of this.sets.values()) { const dx = Math.max(0, t.x - x, x - t.x - TILE), dz = Math.max(0, t.z - z, z - t.z - TILE), lo = Math.hypot(dx, dz), hi = Math.hypot(Math.max(Math.abs(x - t.x), Math.abs(t.x + TILE - x)), Math.max(Math.abs(z - t.z), Math.abs(t.z + TILE - z))); for (const m of ms) m.visible = hi > this.r[m.r[0]] - 22 && lo < this.r[m.r[1]]; }
     // the detailed ones are gathered again every few metres, well before anything new is close enough to show
-    if (Math.hypot(x - this.last[0], z - this.last[1]) < 5) return; this.last = [x, z]; const { nt, nb } = this.r, cnt = [0, 0, 0, 0, 0];
+    if (Math.hypot(x - this.last[0], z - this.last[1]) < 5) return; this.last = [x, z]; const { nt, nb } = this.r, cnt = [0, 0, 0, 0, 0, 0];
     for (const { t } of this.sets.values()) { if (x < t.x - nt - 6 || x > t.x + TILE + nt + 6 || z < t.z - nt - 6 || z > t.z + TILE + nt + 6) continue;
       const each = (a, r, f) => { const X = (x - t.x) * 200, Z = (z - t.z) * 200, q = ((r + 6) * 200) ** 2; for (let i = 0; i < a.length; i += 6) if ((a[i] - X) ** 2 + (a[i + 1] - Z) ** 2 < q) f(i); }, set = (m, i, a, q) => { const p = m.geometry.attributes.iP.array, s = m.geometry.attributes.iS.array; if (i * 3 >= p.length) return i; p[i * 3] = t.x + a[q] / 200; p[i * 3 + 1] = a[q + 2] / 100 - .1; p[i * 3 + 2] = t.z + a[q + 1] / 200; s[i * 3] = a[q + 3] / 100 + .15; s[i * 3 + 1] = a[q + 4] / 1000; s[i * 3 + 2] = a[q + 5] / 65536; return i + 1; };
       each(t.trees, nt, q => { const a = t.trees, k = kindOf(a[q + 3] / 100 + .15, a[q + 4] / 1000, a[q + 5]); cnt[k] = set(this.close[k], cnt[k], a, q); }); each(t.bushes, nb, q => { cnt[4] = set(this.close[4], cnt[4], t.bushes, q); }); }
+    { const m = this.close[5], p = m.geometry.attributes.iP.array, s = m.geometry.attributes.iS.array; this.bounds.leaves(x, z, nb + 6, (X, Y, Z, h, r, turn) => { const i = cnt[5]; if (i * 3 >= p.length) return; p[i * 3] = X; p[i * 3 + 1] = Y; p[i * 3 + 2] = Z; s[i * 3] = h; s[i * 3 + 1] = r; s[i * 3 + 2] = turn; cnt[5]++; }); }
     this.close.forEach((m, k) => { m.geometry.instanceCount = cnt[k]; for (const a of ['iP', 'iS']) { const A = m.geometry.attributes[a]; A.clearUpdateRanges(); A.addUpdateRange(0, cnt[k] * 3); A.needsUpdate = true; } }); this.count = cnt;
   }
   /** trunks and hedges near a point: [x, z, radius, is a trunk] */
-  near(x, z, r, out = []) { out.length = 0; for (const { t } of this.sets.values()) { if (x < t.x - r || x > t.x + TILE + r || z < t.z - r || z > t.z + TILE + r) continue; for (const [a, k] of [[t.trees, 1], [t.bushes, 0]]) for (let i = 0; i < a.length; i += 6) { const X = t.x + a[i] / 200, Z = t.z + a[i + 1] / 200; if (Math.abs(X - x) < r && Math.abs(Z - z) < r) out.push([X, Z, k ? a[i + 3] / 100 * .017 + .05 : a[i + 4] / 1000 * .75, k]); } } return out; }
+  near(x, z, r, out = []) { out.length = 0; this.bounds.things(x, z, r, out); for (const { t } of this.sets.values()) { if (x < t.x - r || x > t.x + TILE + r || z < t.z - r || z > t.z + TILE + r) continue; for (const [a, k] of [[t.trees, 1], [t.bushes, 0]]) for (let i = 0; i < a.length; i += 6) { const X = t.x + a[i] / 200, Z = t.z + a[i + 1] / 200; if (Math.abs(X - x) < r && Math.abs(Z - z) < r) out.push([X, Z, k ? a[i + 3] / 100 * .017 + .05 : a[i + 4] / 1000 * .75, k]); } } return out; }
 }
 
 /** real blades around the rider. They stand still in the world; the patch they are drawn from moves along. */
@@ -45,6 +47,6 @@ export function grass(n) {
       if(h<.02){gl_Position=vec4(0.,0.,-9.,1.);vW=vC=vec3(0.);vT=vS=0.;return;}
       float a=iO.w*6.283,s=sin(a),q=cos(a);vec3 p=position;p.xz=mat2(q,s,-s,q)*p.xz;p.y*=h;float wind=sin(uTime*1.9+b.x*.35+b.y*.22)*.5+sin(uTime*3.7+iO.w*20.)*.25;p.xz+=vec2(.8,.5)*wind*tip*tip*h*.28;vW=vec3(b.x,hgt(b)-.02,b.y)+p;
       vec4 n2=texture2D(uNoise,b*.047);vec3 g=lin(c.rgb);g=mix(vec3(dot(g,vec3(.3,.6,.1))),g,.80)*vec3(.97,.93,.92)*(.9+.35*n2.g+.35*(iO.z-.5));vC=mix(g*.62,g*1.32+vec3(.02,.025,0.),tip);float f=step(.955,iO.z)*step(.75,tip)*verge*step(.5,n2.r);vC=mix(vC,vec3(.85,.85,.78),f);vT=tip;vS=dapple(b,sunlit(vec3(b.x,vW.y-p.y+.12,b.y),e.b),e.a);vC*=1.;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-    fragmentShader: `varying vec3 vW,vC;varying float vT,vS;void main(){float back=pow(max(dot(normalize(vW-cameraPosition),uSun),0.),3.);vec3 l=light(vec3(0.,1.,0.),vS*(.75+.35*vT),.55+.45*vT)+vec3(.8,.9,.2)*back*vS*vT*.5;gl_FragColor=show(haze(vC*l,vW));}` });
+    fragmentShader: `varying vec3 vW,vC;varying float vT,vS;void main(){float back=pow(max(dot(normalize(vW-cameraPosition),uSun),0.),3.);vec3 l=light(vec3(0.,1.,0.),vS*(.75+.35*vT),.55+.45*vT)+uSunC*vec3(.50,.65,.20)*back*vS*vT*.5;gl_FragColor=show(haze(vC*l,vW));}` });
   const M = new THREE.Mesh(g, m); M.frustumCulled = false; M.renderOrder = 3; return M;
 }

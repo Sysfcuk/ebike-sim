@@ -29,19 +29,22 @@ export const U = {
   uHome: { value: new THREE.Vector3() },       // the rider: distances for loading and fading count from here
   uHdr: { value: 1 },                          // 1: colours leave the shaders as light, picture.js makes the picture
   uCast: { value: null }, uCastM: { value: new THREE.Matrix4() }, uCastOn: { value: 0 }, uCastPx: { value: 1 / 1024 }, uCastTaps: { value: 4 }, // live shadows
+  // the mood (moods.js): sun, light from below and above, the sky, haze and mist, clouds, how wet, how dark
+  uSunC: { value: new THREE.Vector3(1.6, 1.38, 1.02) }, uAmbL: { value: new THREE.Vector3(0.2, 0.21, 0.13) }, uAmbH: { value: new THREE.Vector3(0.4, 0.52, 0.66) }, uZen: { value: new THREE.Vector3(0.2, 0.44, 0.78) }, uHor: { value: new THREE.Vector3(0.8, 0.86, 0.88) }, uGlo: { value: new THREE.Vector3(1.05, 0.9, 0.68) },
+  uFog: { value: new THREE.Vector4(.00021, 0, 30, 0) }, uCloud: { value: new THREE.Vector2(.54, .72) }, uCloudL: { value: new THREE.Vector3(1.12, 1.07, 1) }, uCloudD: { value: new THREE.Vector3(0.74, 0.79, 0.86) }, uWet: { value: 0 }, uNight: { value: 0 },
   uTree: { value: 760 }, uBush: { value: 330 }, // how far trees and bushes are drawn
 };
 export const COMMON = `
-uniform float uTime,uTree,uBush,uHdr,uCastOn,uCastPx,uCastTaps;uniform mat4 uCastM;uniform highp sampler2DShadow uCast;uniform vec3 uSun,uHome;uniform sampler2D uNoise,uTar,uSoil;
+uniform float uTime,uTree,uBush,uHdr,uCastOn,uCastPx,uCastTaps;uniform mat4 uCastM;uniform highp sampler2DShadow uCast;uniform vec3 uSun,uHome,uSunC,uAmbL,uAmbH,uZen,uHor,uGlo;uniform vec4 uFog;uniform float uWet,uNight;uniform sampler2D uNoise,uTar,uSoil;
 float ign(vec2 p){return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715))));}
 vec3 lin(vec3 c){return c*c*(c*.305306+.682171)+c*.012523;}
-vec3 skyc(vec3 d){float y=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(vec3(.80,.86,.88),vec3(.20,.44,.78),1.-exp(-y*3.4));c=mix(c,vec3(1.05,.90,.68),pow(s,5.)*.42*(1.-y*.6));return c+vec3(1.,.8,.5)*pow(s,90.)*.35;}
+vec3 skyc(vec3 d){float y=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uHor,uZen,1.-exp(-y*3.4));c=mix(c,uGlo,pow(s,5.)*.42*(1.-y*.6));return c+uGlo*pow(s,90.)*.35;}
 // distance turns everything towards the colour of the sky behind it
-vec3 haze(vec3 c,vec3 w){vec3 v=w-cameraPosition;float d=length(v);v/=d;float f=1.-exp(-pow(d*.00021,1.1));return mix(c,skyc(normalize(vec3(v.x,abs(v.y)*.4+.02,v.z)))*.96,f*.93);}
-vec3 light(vec3 n,float sun,float open){float l=max(dot(n,uSun),0.);return vec3(1.60,1.38,1.02)*l*sun+mix(vec3(.20,.21,.13),vec3(.40,.52,.66),n.y*.5+.5)*open;}
+vec3 haze(vec3 c,vec3 w){vec3 v=w-cameraPosition;float d=length(v);v/=d;float lo=min(w.y,cameraPosition.y),hi=max(w.y,cameraPosition.y),k=(hi-lo)/uFog.z,m=uFog.y*exp(-max(lo-40.,0.)/uFog.z)*(k>.01?(1.-exp(-k))/k:1.),f=1.-exp(-pow(d*uFog.x,1.1)-d*m);return mix(c,skyc(normalize(vec3(v.x,abs(v.y)*.4+.02,v.z)))*.96,f*.93);}
+vec3 light(vec3 n,float sun,float open){float l=max(dot(n,uSun),0.);return uSunC*l*sun+mix(uAmbL,uAmbH,n.y*.5+.5)*open;}
 // shine: the glint of the sun and the sky mirrored, r = roughness 0..1, f0 = how much it mirrors head-on
 vec3 shine(vec3 n,vec3 v,float r,float f0,float sun,float open){vec3 h=normalize(v+uSun);float a=max(r*r,.004),nh=max(dot(n,h),0.),nl=max(dot(n,uSun),0.),nv=max(dot(n,v),.03),d=nh*nh*(a*a-1.)+1.,k=(r+1.)*(r+1.)*.125,g=a*a/(3.1416*d*d)*nl/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k));
-  float fh=f0+(1.-f0)*pow(1.-max(dot(v,h),0.),5.),fv=f0+(max(1.-r,f0)-f0)*pow(1.-nv,5.);vec3 q=reflect(-v,n);q.y=abs(q.y)*.9+.05;return vec3(1.60,1.38,1.02)*3.*min(g,14.)*fh*sun+skyc(normalize(q))*fv*open;}
+  float fh=f0+(1.-f0)*pow(1.-max(dot(v,h),0.),5.),fv=f0+(max(1.-r,f0)-f0)*pow(1.-nv,5.);vec3 q=reflect(-v,n);q.y=abs(q.y)*.9+.05;return uSunC*3.*min(g,14.)*fh*sun+skyc(normalize(q))*fv*open;}
 // sunlight at a place: from the live shadow map near the rider, else b, the baked value
 float sunlit(vec3 w,float b){
 #ifdef CAST
@@ -65,9 +68,11 @@ export function mat(o) { return new THREE.ShaderMaterial({ ...o, uniforms: { ...
 export function sky() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat({ depthTest: false, depthWrite: false, uniforms: { uInv: { value: new THREE.Matrix4() } },
     vertexShader: `uniform mat4 uInv;varying vec3 vD;void main(){vec4 a=uInv*vec4(position.xy,1.,1.);vD=a.xyz/a.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader: `varying vec3 vD;void main(){vec3 d=normalize(vD),c=skyc(d);
+    fragmentShader: `varying vec3 vD;uniform vec2 uCloud;uniform vec3 uCloudL,uCloudD;float sh(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+    void main(){vec3 d=normalize(vD),c=skyc(d);float k=0.;
       if(d.y>.012){vec2 p=d.xz/(d.y+.09)*.055+uTime*.00035;float a=texture2D(uNoise,p).r*.62+texture2D(uNoise,p*2.7+.3).g*.38,b=texture2D(uNoise,p+uSun.xz*.012).r*.62+texture2D(uNoise,(p+uSun.xz*.012)*2.7+.3).g*.38;
-        float k=smoothstep(.54,.72,a);vec3 w=mix(vec3(.74,.79,.86),vec3(1.12,1.07,1.),clamp(.62+(a-b)*4.,0.,1.));c=mix(c,w,k*.82*smoothstep(.012,.16,d.y));}
-      float disc=smoothstep(.9988,.9998,dot(d,uSun));if(uHdr>.5)gl_FragColor=vec4(pow(max(c,0.),vec3(1.96))*1.12+vec3(1.,.86,.62)*(disc*22.+pow(max(dot(d,uSun),0.),700.)*2.),1.);else gl_FragColor=vec4(pow(clamp(c+vec3(1.,.9,.7)*disc*.9,0.,1.),vec3(1./1.12)),1.);}` }));
+        k=smoothstep(uCloud.x,uCloud.y,a);vec3 w=mix(uCloudD,uCloudL,clamp(.62+(a-b)*4.,0.,1.));c=mix(c,w,k*.82*smoothstep(.012,.16,d.y));}
+      float disc=smoothstep(.9988,.9998,dot(d,uSun))*(1.-k*.9*step(.012,d.y));
+      if(uFog.w>.01&&d.y>.01){vec3 g=d*170.,i=floor(g),q=fract(g)-.5;float r=sh(i),tw=.7+.3*sin(uTime*(2.+r*5.)+r*90.),o=max(0.,1.-length(q-(vec3(sh(i+3.),sh(i+7.),sh(i+11.))-.5)*.5)*4.5);c+=vec3(.85,.92,1.1)*step(.965,r)*o*o*tw*uFog.w*(1.-k)*smoothstep(.01,.25,d.y)*(.3+1.6*sh(i+5.));}if(uHdr>.5)gl_FragColor=vec4(pow(max(c,0.),vec3(1.96))*1.12+uSunC*(disc*13.+pow(max(dot(d,uSun),0.),700.)*1.2*(1.-k)),1.);else gl_FragColor=vec4(pow(clamp(c+vec3(1.,.9,.7)*disc*.9,0.,1.),vec3(1./1.12)),1.);}` }));
   m.frustumCulled = false; m.renderOrder = -10; m.onBeforeRender = (r, s, cam) => { m.material.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); m.material.uniformsNeedUpdate = true; }; return m;
 }
