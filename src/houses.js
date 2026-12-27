@@ -20,7 +20,7 @@ void main(){float d=distance(vW.xz,uHome.xz),k=ign(gl_FragCoord.xy);if(k<smooths
       if(has>.5){float fr=1.-smoothstep(-aa,aa,e-.11);c=mix(c,c*1.18+.04,fr);float in_=1.-smoothstep(-aa,aa,e);if(door>.5){float dq=fract(s*13.7);vec3 dc=dq<.25?vec3(.16,.27,.20):dq<.45?vec3(.13,.18,.29):dq<.6?vec3(.42,.12,.11):dq<.8?vec3(.47,.52,.50):vec3(.86,.85,.80);c=mix(c,dc,in_);hh=mix(hh,.012*step(.06,abs(x))*step(.09,abs(fract(y*1.05+.02)-.5)),in_);rough=mix(rough,.35,in_);}else{float bar=min(abs(x),abs(y-cy-.12))-.022;vec3 g=mix(vec3(.13,.17,.21),vec3(.50,.58,.64),clamp((y-cy)*.5+.4,0.,1.)*.6);if(!church)g=mix(vec3(.93),g,smoothstep(-aa,aa,min(bar,-(e+.05))));c=mix(c,g,in_);float rv=smoothstep(-.10,-.02,(y-cy)-hs.y)*in_;c*=1.-.45*rv;gloss=in_*(church?.8:smoothstep(-aa,aa,min(bar,-(e+.05))));hh=mix(hh,-.02+(h2(vec2(ci*3.+step(0.,x),fl+step(cy,y)*5.))-.5)*.02*x,in_);rough=mix(rough,.4,in_);}}}}
   vec3 fn=n;n=normalize(mix(n,bump(n,vW,hh),fd));vec3 v=normalize(cameraPosition-vW);float sl=sunlit(vW+fn*.12,1.);vec3 l=light(n,sl,.9);if(vL.x<.5)l*=mix(.86,1.,smoothstep(vF.w,vF.w-.5,u.y));vec3 o=lin(c)*l;o+=mix(shine(n,v,rough,.035,sl,.22),shine(normalize(mix(fn,n,.35)),v,.05,.10,sl,.95),gloss);gl_FragColor=show(haze(o,vW));}`;
 
-class Build {
+export class Build {
   p = []; n = []; f = []; l = [];
   quad(a, b, c, d, w, h0, h1, kind, s, k, front, wall = h1) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], q = Math.hypot(...n) || 1; for (const [P, x, y] of [[a, 0, h0], [b, w, h0], [c, w, h1], [a, 0, h0], [c, w, h1], [d, 0, h1]]) { this.p.push(...P); this.n.push(n[0] / q, n[1] / q, n[2] / q); this.f.push(x, y, w, wall); this.l.push(kind, s, k, front); } }
   tri(a, b, c, w, h0, h1, kind, s, k, wall) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], q = Math.hypot(...n) || 1; for (const [P, x, y] of [[a, 0, h0], [b, w, h0], [c, w / 2, h1]]) { this.p.push(...P); this.n.push(n[0] / q, n[1] / q, n[2] / q); this.f.push(x, y, w, wall); this.l.push(kind, s, k, 0); } }
@@ -41,6 +41,7 @@ class Build {
   box(P, u, v, a, b, y0, y1, s) { const q = [[u + a, v + b], [u + a, v - b], [u - a, v - b], [u - a, v + b]]; for (let i = 0; i < 4; i++) { const [m, n] = [q[(i + 3) % 4], q[i]], w = Math.hypot(m[0] - n[0], m[1] - n[1]); this.quad(P(m[0], y0, m[1]), P(n[0], y0, n[1]), P(n[0], y1, n[1]), P(m[0], y1, m[1]), w, 0, y1 - y0, 2, s, 9, 0); } this.quad(P(q[3][0], y1, q[3][1]), P(q[0][0], y1, q[0][1]), P(q[1][0], y1, q[1][1]), P(q[2][0], y1, q[2][1]), a * 2, 0, b * 2, 2, s, 9, 0); }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('face', new THREE.Float32BufferAttribute(this.f, 4)); g.setAttribute('look', new THREE.Float32BufferAttribute(this.l, 4)); g.computeBoundingSphere(); return g; }
 }
+export { VS as HOUSE_VS, FS as HOUSE_FS };
 export class Houses {
   constructor(land, scene) {
     this.M = mat({ vertexShader: VS, fragmentShader: FS }); this.sets = new Map();

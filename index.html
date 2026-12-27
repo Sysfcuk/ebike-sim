@@ -13,41 +13,48 @@
 <canvas id="c" aria-label="A cow riding an electric bicycle through the hills near Stroud"></canvas>
 
 <section id="intro">
-  <h1>Udderly Electric</h1>
-  <p>A real ride on the real hills near Stroud. The cow does the pedalling.</p>
+  <header><h1>Udderly Electric</h1><p>A cow, an electric bike and the real hills around Stroud.</p></header>
   <div id="load"><i></i></div><p id="wait">Unrolling the hills…</p>
-  <div class="go"><button id="carry" class="main" hidden></button><button id="full" class="main">Full battery</button><button id="flat">5 % battery</button></div>
-  <dl class="keys">
-    <dt>↑ or W</dt><dd>pedal, with Shift to push hard</dd><dt>C</dt><dd>keep pedalling</dd><dt>← →</dt><dd>steer</dd><dt>↓ or S</dt><dd>brake</dd><dt>1 2 3 4</dt><dd>Off, Eco, Tour, Turbo</dd><dt>F</dt><dd>follow the route or go anywhere</dd><dt>Space</dt><dd>bell. Cows have opinions</dd>
-  </dl>
-  <p class="touch">Tap <b>Pedal</b> to start or stop, hold it to push hard. Drag anywhere to steer.</p>
+  <div id="rides" role="radiogroup" aria-label="Choose a ride"></div>
+  <div id="ready">
+    <button id="carry" hidden></button>
+    <div class="opts"><div class="seg" id="cellsize" role="group" aria-label="Battery"><button aria-pressed="true">Full battery</button><button aria-pressed="false">5 %</button></div><button id="cruise2" class="tog" aria-pressed="false">Auto pedal</button></div>
+    <button id="go">Ride</button>
+  </div>
 </section>
 
 <div id="hud">
   <div id="top"><button id="mapbox" aria-label="Look along the whole route"><canvas id="map" aria-hidden="true"></canvas></button>
-    <div id="buttons"><button id="follow" aria-pressed="true"><span>Route</span></button><button id="bell" aria-label="Ring the bell"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15zM10 21h4"/></svg></button><button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/></svg></button><button id="info" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div></div>
+    <div id="card" role="status"><i><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></i><div><b></b><span></span></div><em></em></div>
+    <div id="buttons"><button id="auto" aria-pressed="false">Auto</button><button id="fast" aria-label="Speed of time">1×</button><button id="bell" aria-label="Ring the bell"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15zM10 21h4"/></svg></button><button id="info" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button></div></div>
   <div id="lost" hidden><i><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></i><span></span></div>
   <div id="dash">
-    <div id="modes" role="group" aria-label="Motor help"><button>Off</button><button>Eco</button><button>Tour</button><button>Turbo</button></div>
     <div id="speed"><b id="v">0.0</b><small>km/h</small></div>
     <div id="cells"><div><svg id="slope" viewBox="0 0 24 24"><path d="M2 12h20M17 8l5 4-5 4"/></svg><b id="g">0 %</b></div><div><span id="cell"><i></i></span><b id="b">100 %</b></div><div class="wide"><span id="bar"><i></i><b></b></span><b id="p">0 W</b></div></div>
+    <div id="modes" role="group" aria-label="Motor help"><button>Off</button><button>Eco</button><button>Tour</button><button>Turbo</button></div>
     <div id="way"><div id="rail"><canvas id="hill" aria-hidden="true"></canvas><input id="seek" type="range" step="10" aria-label="Place along the route" tabindex="-1"></div><b id="d"></b></div>
     <div id="pick"><button id="back">Back</button><button id="here">Ride from here</button></div>
   </div>
-  <button id="brake">Brake</button><button id="pedal">Pedal<small>tap or hold</small></button>
+  <button id="brake">Brake</button><button id="pedal"><b>Pedal</b><small>tap for auto</small></button>
 </div>
 <div id="veil" aria-hidden="true"></div>
 <div id="thumb" aria-hidden="true"><i></i></div>
 <pre id="meter" hidden></pre>
 <div id="toast" role="status"></div>
-<section id="oops" hidden><h2>One moment</h2><p>The phone took the graphics away for a while. Your place on the ride is kept.</p><button id="retry">Carry on</button></section>
-<section id="end" hidden><h2>You made it</h2><dl id="stats"></dl><div class="go"><button id="again" class="main">Ride again</button><button id="roam">Wander off</button></div></section>
-<section id="credits" hidden><h2>Settings</h2>
+<section id="oops" class="sheet" hidden><h2>One moment</h2><p>The phone took the graphics away for a while. Your place on the ride is kept.</p><button id="retry" class="main">Carry on</button></section>
+<section id="end" class="sheet" hidden><h2>You made it</h2><dl id="stats"></dl><div class="go"><button id="again" class="main">Ride again</button><button id="other2">Another ride</button><button id="roam">Wander off</button></div></section>
+<div id="back2" hidden></div>
+<section id="credits" class="sheet" hidden>
+  <div class="go"><button id="shut" class="main">Carry on</button><button id="afresh">Start again</button><button id="other">Other rides</button></div>
+  <h3>Riding</h3>
+  <div class="rows"><button id="cruise" class="tog" aria-pressed="false">Auto pedal</button><button id="follow" class="tog" aria-pressed="true">Follow the route</button><button id="snd" class="tog" aria-pressed="true">Sound</button></div>
+  <h3>Speed of time</h3><div class="seg speeds" role="group" aria-label="Speed of time"><button>1×</button><button>2×</button><button>4×</button></div>
   <h3>Picture</h3><div class="seg" id="pic" role="group" aria-label="Picture"><button>Auto</button><button>Performance</button><button>Balanced</button><button>High</button><button>Ultra</button></div><p id="picnote"></p>
   <h3>Pictures a second</h3><div class="seg" id="rate" role="group" aria-label="Pictures a second"><button>60</button><button>90</button><button>120</button></div><p>Above 60 is smoother on a fast screen, and warmer.</p>
+  <dl class="keys"><dt>↑ or W</dt><dd>pedal, with Shift to push hard</dd><dt>C</dt><dd>auto pedal</dd><dt>T</dt><dd>speed of time</dd><dt>← →</dt><dd>steer</dd><dt>↓ or S</dt><dd>brake</dd><dt>1 2 3 4</dt><dd>Off, Eco, Tour, Turbo</dd><dt>F</dt><dd>follow the route or go anywhere</dd><dt>Space</dt><dd>bell. Cows have opinions</dd></dl>
+  <details><summary>Measurements and credits</summary>
   <div class="seg two"><button id="meterb" aria-pressed="false">Show measurements</button><button id="copy">Copy report</button></div>
-  <h3>Credits</h3>
-  <p>LIDAR Composite DTM/DSM © Environment Agency, <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, ODbL. Moos by spurioustransients, CC0. Drawn with three.js, MIT.</p><button id="shut">Close</button></section>
+  <p>LIDAR Composite DTM/DSM © Environment Agency, <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, ODbL. Moos by spurioustransients, CC0. Drawn with three.js, MIT.</p></details></section>
 <p id="small">LIDAR Composite DTM/DSM © Environment Agency, Open Government Licence v3.0 · © OpenStreetMap contributors, ODbL</p>
 <noscript>This needs JavaScript and WebGL 2.</noscript>
 <script type="module" src="src/main.js"></script>

@@ -21,8 +21,8 @@ export class Ride {
   constructor(route, ground, charge = 1) { this.route = route; this.g = ground; this.reset(charge); }
   reset(charge = 1, s = 14) { this.r = newRide(charge); this.done = false; this.dist0 = s; return this.place(s); }
   /** stand on the route, s metres along it */
-  place(s) { const o = this.lane(s), a = this.route.at(s, o); this.r.v = 0; Object.assign(this, { s, x: a.x, z: a.z, h: a.h, k: 0, steer: 0, off: o, nudge: 0, lean: 0, slope: 0, crr: SURFACE.road, follow: true, hedge: 0, trail: [], auto: 0, dodge: 0, others: null, away: 0, stuck: 0, push: 0 }); for (let q = Math.max(0, s - 13); q < s; q += .25) { const b = this.route.at(q, o); this.trail.push([b.x, b.z]); } this.trail.push([this.x, this.z]); this.y = this.ground(this.x, this.z); this.slope = this.tilt(this.x, this.z, this.h); return this; }
-  ground(x, z) { return this.g.height(x, z); }
+  place(s) { const o = this.lane(s), a = this.route.at(s, o); this.r.v = 0; this.y = a.y; Object.assign(this, { s, x: a.x, z: a.z, h: a.h, k: 0, steer: 0, off: o, nudge: 0, lean: 0, slope: 0, crr: SURFACE.road, follow: true, hedge: 0, trail: [], auto: 0, dodge: 0, others: null, away: 0, stuck: 0, push: 0 }); for (let q = Math.max(0, s - 13); q < s; q += .25) { const b = this.route.at(q, o); this.trail.push([b.x, b.z]); } this.trail.push([this.x, this.z]); this.y = this.ground(this.x, this.z); this.slope = this.tilt(this.x, this.z, this.h); return this; }
+  ground(x, z) { return this.g.height(x, z, this.y); }
   lane(s) { const w = this.route.at(s).w; return clamp((w - 2.2) * .42, 0, 1.15); }   // Britain: keep left
   tilt(x, z, h) { const a = Math.sin(h) * 1.6, b = Math.cos(h) * 1.6; return (this.ground(x + a, z + b) - this.ground(x - a, z - b)) / 3.2; }
   /** input: effort in watts, brake 0..1, steer -1 (right) .. 1 (left), mode */
