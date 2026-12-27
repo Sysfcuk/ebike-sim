@@ -1,6 +1,7 @@
 // The land. Tiles of 256 m arrive as the rider moves and are copied into textures that wrap around ("torus"),
 // so nothing is ever rebuilt. One set of nested grids is drawn from those textures. Beyond about 700 m a coarse
 // map of the whole region takes over, blended slowly so that no edge or arrival can be seen.
+import { clear } from './sites.js';
 import { THREE, U, mat, clamp, lerp } from './gl.js';
 export const TILE = 256, NEAR = 640, FAR = 790;   // metres: the blend from fine to coarse
 const SIDE = 8;                                   // tiles across the textures
@@ -86,7 +87,7 @@ export class Land {
     return best || this.busy.size ? bd : 1e9;
   }
   async load(i, j, k) {
-    this.busy.add(k); let t; try { t = this.known.has(k) ? this.read(await unzip(`data/t/${i}_${j}.bin.gz`)) : this.fill(i, j); } catch (e) { this.missing++; console.warn('tile', i, j, e.message); t = this.fill(i, j); } this.queue.push(Object.assign(t, { i, j, k, x: i * TILE, z: j * TILE }));
+    this.busy.add(k); let t; try { t = this.known.has(k) ? this.read(await unzip(`data/t/${i}_${j}.bin.gz`)) : this.fill(i, j); } catch (e) { this.missing++; console.warn('tile', i, j, e.message); t = this.fill(i, j); } clear(Object.assign(t, { i, j, k, x: i * TILE, z: j * TILE })); this.queue.push(t);
   }
   read(b) {
     const [nt, nb, nh, nw] = new Uint32Array(b, 0, 4); let o = 16; const F = n => { const a = new Float32Array(b, o, n); o += n * 4; return a; }, S = n => { const a = new Uint16Array(b, o, n); o += n * 2; return a; }, B = n => { const a = new Uint8Array(b, o, n); o += n; return a; };
