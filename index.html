@@ -53,9 +53,9 @@
   </div>
   <div id="foot">
     <div id="drive">
-      <button id="brake">Brake</button>
+      <div id="steer" role="slider" aria-label="Steer" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 12 24"><path d="M9 6l-6 6 6 6"/></svg><i><svg viewBox="0 0 48 48"><path d="M10 33v-7q0-7 8-7h12q8 0 8 7v7M24 19v-5"/></svg></i><svg viewBox="0 0 12 24"><path d="M3 6l6 6-6 6"/></svg></div>
       <div id="speed"><span id="gap" hidden></span><b id="v">0</b><small>km/h</small></div>
-      <button id="pedal"><i></i><span><b>Pedal</b><small>tap for auto</small></span></button>
+      <div id="go2"><button id="brake">Brake</button><button id="pedal"><i></i><span><b>Pedal</b><small>tap for auto</small></span></button></div>
     </div>
     <div id="cells"><div><svg id="slope" viewBox="0 0 24 24"><path d="M2 12h20M17 8l5 4-5 4"/></svg><b id="g">0 %</b></div><div id="watts"><span id="bar"><i></i><b></b></span><b id="p">0 W</b></div><div id="heart" hidden></div><div><span id="cell"><i></i></span><b id="b">100 %</b></div></div>
     <div id="modes" role="group" aria-label="Motor help"><button>Off</button><button>Eco</button><button>Tour</button><button>Turbo</button></div>
